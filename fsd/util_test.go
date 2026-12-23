@@ -1,6 +1,7 @@
 package fsd
 
 import (
+	"context"
 	"fmt"
 	"testing"
 )
@@ -50,6 +51,51 @@ func TestGetField(t *testing.T) {
 		got := string(getField(tt.packet, tt.index))
 		if got != tt.want {
 			t.Errorf("getField(%q, %d) = %q, want %q", tt.packet, tt.index, got, tt.want)
+		}
+	}
+}
+
+// TestParsePrimaryFrequency verifies the parsePrimaryFrequency function.
+func TestParsePrimaryFrequency(t *testing.T) {
+	tests := []struct {
+		field string
+		want  string
+	}{
+		{"22800", "122.800"},
+		{"28550", "128.550"},
+		{"18005", "118.005"},
+		{"99998", "199.998"},
+		{"19600&20950&20150", "119.600"},
+		{"", ""},
+		{"&22800", ""},
+		{"2280", ""},
+		{"122800", ""},
+		{"22.80", ""},
+	}
+	for _, tt := range tests {
+		got := parsePrimaryFrequency([]byte(tt.field))
+		if got != tt.want {
+			t.Errorf("parsePrimaryFrequency(%q) = %q, want %q", tt.field, got, tt.want)
+		}
+	}
+}
+
+// TestHandleATCPositionFrequency verifies that ATC position updates set the client's frequency.
+func TestHandleATCPositionFrequency(t *testing.T) {
+	s := &Server{postOffice: newPostOffice()}
+	client := newClient(context.Background(), nil, nil, loginData{
+		callsign:      "EWR_P_APP",
+		isAtc:         true,
+		networkRating: NetworkRatingStudent3,
+	})
+
+	for _, tt := range []struct{ field, want string }{
+		{"28550", "128.550"},
+		{"19600&20950", "119.600"},
+	} {
+		s.handleATCPosition(client, []byte("%EWR_P_APP:"+tt.field+":5:150:4:40.67317:-74.18533:0\r\n"))
+		if got := client.frequency.Load(); got != tt.want {
+			t.Errorf("frequency = %q, want %q", got, tt.want)
 		}
 	}
 }

@@ -124,6 +124,8 @@ func (s *Server) handleATCPosition(client *Client, packet []byte) {
 		return
 	}
 
+	client.frequency.Store(parsePrimaryFrequency(getField(packet, 1)))
+
 	// Update post office position
 	s.postOffice.updatePosition(client, [2]float64{lat, lon}, visRange)
 

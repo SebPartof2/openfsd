@@ -206,6 +206,23 @@ func parseVisRange(packet []byte, index int) (visRange float64, ok bool) {
 	return
 }
 
+// parsePrimaryFrequency extracts the primary frequency from the `&`-delimited frequency
+// field of an ATC position packet and formats it in MHz e.g., `22800&19600` -> `122.800`.
+// An empty string is returned if the primary frequency is malformed.
+func parsePrimaryFrequency(field []byte) string {
+	primary, _, _ := bytes.Cut(field, []byte("&"))
+	if len(primary) != 5 {
+		return ""
+	}
+	for _, b := range primary {
+		if b < '0' || b > '9' {
+			return ""
+		}
+	}
+
+	return "1" + string(primary[:2]) + "." + string(primary[2:])
+}
+
 // forwardClientQuery freely routes a client query packet depending on the recipient.
 func forwardClientQuery(po *postOffice, client *Client, packet []byte) {
 	recipient := getField(packet, 1)
