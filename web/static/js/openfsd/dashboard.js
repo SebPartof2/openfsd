@@ -72,6 +72,23 @@ async function loadUserInfo(cid) {
 
 let dashboardMarkers = [];
 
+// buildPilotPopup builds the popup contents for a pilot. Names and callsigns are supplied by connected
+// clients, so they must be inserted as text and never as HTML.
+function buildPilotPopup(callsign, name, lat, lon) {
+    const popup = document.createElement("div");
+    const label = document.createElement("b");
+    label.textContent = "Callsign:";
+    popup.append(label, ` ${callsign}`, document.createElement("br"), name, document.createElement("br"), `${lat} ${lon}`);
+
+    if (userNetworkRating >= 11) {
+        const kickButton = document.createElement("button");
+        kickButton.textContent = "Kick";
+        kickButton.addEventListener("click", () => kickUser(callsign));
+        popup.append(document.createElement("br"), kickButton);
+    }
+    return popup;
+}
+
 async function populateMap(map, planeIcon) {
     try {
         const res = await $.ajax("/api/v1/data/openfsd-data.json", {
@@ -108,11 +125,7 @@ async function populateMap(map, planeIcon) {
                 title: callsign
             });
 
-            let popupContent = `<b>Callsign:</b> ${callsign}<br>${name}<br>${lat} ${lon}`;
-            if (userNetworkRating >= 11) {
-                popupContent += `<br><button onclick="kickUser('${callsign}')">Kick</button>`;
-            }
-            marker.bindPopup(popupContent);
+            marker.bindPopup(buildPilotPopup(callsign, name, lat, lon));
             marker.addTo(map);
             dashboardMarkers.push(marker);
 
