@@ -23,7 +23,7 @@ services:
       - "8000:8000/tcp"
     environment:
       DATABASE_SOURCE_NAME: /db/openfsd.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)
-      FSD_HTTP_SERVICE_ADDRESS: "http://openfsd_fsd:13618"
+      FSD_HTTP_SERVICE_ADDRESS: "http://fsd:13618"
     volumes:
       - sqlite:/db
 
