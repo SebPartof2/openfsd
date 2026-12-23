@@ -91,6 +91,7 @@ func (s *Server) setupDataRoutes(parent *gin.RouterGroup) {
 func (s *Server) setupFrontendRoutes(parent *gin.RouterGroup) {
 	frontendGroup := parent.Group("")
 	frontendGroup.GET("", s.handleFrontendLanding)
+	frontendGroup.GET("/sebnet", s.handleFrontendSebnet)
 	frontendGroup.GET("/login", s.handleFrontendLogin)
 	frontendGroup.GET("/dashboard", s.handleFrontendDashboard)
 	frontendGroup.GET("/usereditor", s.handleFrontendUserEditor)
