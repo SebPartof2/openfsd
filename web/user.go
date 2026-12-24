@@ -94,6 +94,7 @@ func (s *Server) updateUser(c *gin.Context) {
 	}
 
 	// Update target user's fields depending on what was provided in the request
+	targetUser.Password = "" // Holds the stored hash, which must not be hashed again
 	if reqBody.Password != nil {
 		targetUser.Password = *reqBody.Password
 	}

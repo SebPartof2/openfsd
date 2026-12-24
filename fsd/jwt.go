@@ -23,6 +23,9 @@ type CustomFields struct {
 	FirstName     string        `json:"first_name,omitempty"`
 	LastName      string        `json:"last_name,omitempty"`
 	NetworkRating NetworkRating `json:"network_rating"`
+
+	// PasswordKey ties refresh tokens to the password they were issued under
+	PasswordKey string `json:"password_key,omitempty"`
 }
 
 func (t *JwtToken) CustomClaims() *CustomClaims {

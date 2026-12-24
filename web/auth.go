@@ -90,8 +90,9 @@ func (s *Server) refreshAccessToken(c *gin.Context) {
 		return
 	}
 
+	// Changing the password invalidates earlier refresh tokens
 	user, err := s.dbRepo.UserRepo.GetUserByCID(claims.CID)
-	if err != nil {
+	if err != nil || claims.PasswordKey != passwordKey(user) {
 		writeAPIV1Response(c, http.StatusUnauthorized, &badTokenRes)
 		return
 	}
@@ -154,6 +155,14 @@ func (s *Server) getFsdJwt(c *gin.Context) {
 			ErrorMsg: "Internal server error",
 		}
 		c.JSON(http.StatusInternalServerError, &resBody)
+		return
+	}
+
+	if !s.dbRepo.UserRepo.VerifyPasswordHash(reqBody.Password, user.Password) {
+		resBody := ResponseBody{
+			ErrorMsg: "Invalid CID and/or password",
+		}
+		c.JSON(http.StatusUnauthorized, &resBody)
 		return
 	}
 
@@ -315,6 +324,7 @@ func (s *Server) makeRefreshToken(user *db.User, rememberMe bool, jwtSecret []by
 		FirstName:     safeStr(user.FirstName),
 		LastName:      safeStr(user.LastName),
 		NetworkRating: fsd.NetworkRating(user.NetworkRating),
+		PasswordKey:   passwordKey(user),
 	}, refreshTokenDuration)
 	if err != nil {
 		return

@@ -258,6 +258,43 @@ Create a new user.
 
 ---
 
+#### POST /api/v1/user/register
+Create an account without signing in. The network rating is always Observer. Limited to 20 at once, then one a minute, across all callers.
+
+**Request Body**:
+```json
+{
+  "first_name": string,
+  "last_name": string,
+  "password": string // 8 to 72 bytes, no colons
+}
+```
+
+**Response (201 Created)**: `data` is `{"cid": integer}`.
+
+**Errors**: **400** invalid field (see `err`), **429** too many registrations.
+
+**Permissions**: None (public endpoint).
+
+---
+
+#### POST /api/v1/user/changepassword
+Change the signed-in user's own password. This signs them out everywhere.
+
+**Request Body**:
+```json
+{
+  "current_password": string,
+  "new_password": string // 8 to 72 bytes, no colons
+}
+```
+
+**Errors**: **400** invalid new password, **403** wrong current password.
+
+**Permissions**: Requires valid JWT access token.
+
+---
+
 ### Configuration Management
 
 #### GET /api/v1/config/load

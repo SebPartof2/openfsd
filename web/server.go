@@ -7,11 +7,14 @@ import (
 	"github.com/renorris/openfsd/db"
 	"log/slog"
 	"net"
+	"time"
 )
 
 type Server struct {
 	cfg    *ServerConfig
 	dbRepo *db.Repositories
+
+	registerLimit *rateLimiter
 }
 
 func NewDefaultServer(ctx context.Context) (server *Server, err error) {
@@ -47,6 +50,8 @@ func NewServer(cfg *ServerConfig, dbRepo *db.Repositories) (server *Server, err 
 	server = &Server{
 		cfg:    cfg,
 		dbRepo: dbRepo,
+
+		registerLimit: newRateLimiter(20, time.Minute),
 	}
 
 	return

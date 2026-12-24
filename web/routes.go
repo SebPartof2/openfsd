@@ -52,11 +52,14 @@ func (s *Server) setupAuthRoutes(parent *gin.RouterGroup) {
 }
 
 func (s *Server) setupUserRoutes(parent *gin.RouterGroup) {
+	parent.POST("/user/register", s.registerUser)
+
 	usersGroup := parent.Group("/user")
 	usersGroup.Use(s.jwtBearerMiddleware)
 	usersGroup.POST("/load", s.getUserByCID)
 	usersGroup.PATCH("/update", s.updateUser)
 	usersGroup.POST("/create", s.createUser)
+	usersGroup.POST("/changepassword", s.changePassword)
 }
 
 func (s *Server) setupConfigRoutes(parent *gin.RouterGroup) {
@@ -91,7 +94,6 @@ func (s *Server) setupDataRoutes(parent *gin.RouterGroup) {
 func (s *Server) setupFrontendRoutes(parent *gin.RouterGroup) {
 	frontendGroup := parent.Group("")
 	frontendGroup.GET("", s.handleFrontendLanding)
-	frontendGroup.GET("/sebnet", s.handleFrontendSebnet)
 	frontendGroup.GET("/login", s.handleFrontendLogin)
 	frontendGroup.GET("/dashboard", s.handleFrontendDashboard)
 	frontendGroup.GET("/usereditor", s.handleFrontendUserEditor)
