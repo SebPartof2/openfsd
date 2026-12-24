@@ -4,6 +4,9 @@ import { CopyButton } from "@/components/copy-button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 const FSD_PORT = "6809";
+// The last version that works with openfsd without a patch
+const VRC_INSTALLER =
+  "https://web.archive.org/web/20250518164130/https://vrc.rosscarlson.dev/files/VRCSetup1.2.6.exe";
 
 export function ConnectDetails({ cid, host }: { cid: number; host: string }) {
   return (
@@ -32,9 +35,7 @@ export function ConnectDetails({ cid, host }: { cid: number; host: string }) {
         </Setup>
         <Setup title="Set up VRC for controlling">
           <li>
-            Install VRC <b>1.2.6</b>, linked from the{" "}
-            <External href="https://github.com/renorris/openfsd/wiki/Client-Connection#vrc">openfsd guide</External>. Newer
-            versions won&apos;t work.
+            Download and install <External href={VRC_INSTALLER}>VRC 1.2.6</External>. Newer versions won&apos;t work.
           </li>
           <li>
             In the VRC folder in My Documents, add this line to <b>myservers.txt</b>. Create the file if it isn&apos;t there.
