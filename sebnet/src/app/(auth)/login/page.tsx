@@ -26,7 +26,7 @@ async function PasswordChanged({ searchParams }: Pick<PageProps<"/login">, "sear
   if (!(await searchParams).changed) return null;
   return (
     <p role="status" className="mb-6 rounded-md bg-muted px-4 py-3 text-sm">
-      Your password has changed. Sign in with the new one, and update it in your pilot or controller client.
+      Your password has changed. Sign in with the new one, and update it in swift or VRC.
     </p>
   );
 }

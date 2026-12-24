@@ -31,8 +31,6 @@ export type Pilot = {
 
 export type Online = { controllers: Controller[]; pilots: Pilot[]; stale: boolean };
 
-export type ConnectionInfo = { host: string; statusUrl: string; jwtUrl: string };
-
 async function request(path: string, body?: unknown, accessToken?: string) {
   const headers: Record<string, string> = {};
   if (body) headers["Content-Type"] = "application/json";
@@ -140,16 +138,7 @@ export async function getOnline(): Promise<Online> {
   };
 }
 
-export async function getConnectionInfo(): Promise<ConnectionInfo> {
-  const [servers, status] = await Promise.all([
-    getJSON("/api/v1/data/openfsd-servers.json"),
-    getJSON("/api/v1/data/status.json"),
-  ]);
-  // openfsd's public address, as set by "API Server Base URL" in its config editor
-  const publicUrl = (status.data.v3[0] as string).replace(/\/api\/v1\/data\/.*$/, "");
-  return {
-    host: servers[0].hostname_or_ip,
-    statusUrl: `${publicUrl}/api/v1/data/status.txt`,
-    jwtUrl: `${publicUrl}/api/v1/fsd-jwt`,
-  };
+/** The flight server's public address, as set by "FSD Server Hostname" in openfsd's config editor. */
+export async function getServerHost(): Promise<string> {
+  return (await getJSON("/api/v1/data/openfsd-servers.json"))[0].hostname_or_ip;
 }

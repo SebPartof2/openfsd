@@ -13,6 +13,8 @@ services:
     environment:
       DATABASE_SOURCE_NAME: /db/openfsd.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)
       DATABASE_AUTO_MIGRATE: true
+      # Client software allowed to connect: swift (33456) and VRC (56862). Set to an empty value to allow all.
+      ALLOWED_CLIENT_IDS: "${ALLOWED_CLIENT_IDS-33456,56862}"
     volumes:
       - sqlite:/db
 

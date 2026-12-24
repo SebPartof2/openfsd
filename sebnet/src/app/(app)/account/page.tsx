@@ -25,7 +25,7 @@ async function Account() {
       <p className="mt-1 text-muted-foreground">{user.name}, CID {user.cid}</p>
       <Section
         title="Password"
-        description="Changing it signs you out everywhere. Update it in your pilot or controller client too."
+        description="Changing it signs you out everywhere. Update it in swift or VRC too."
       >
         <PasswordForm />
       </Section>

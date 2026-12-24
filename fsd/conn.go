@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"github.com/renorris/openfsd/db"
 	"io"
+	"log/slog"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -139,8 +141,10 @@ func readLoginPackets(conn net.Conn, scanner *bufio.Scanner) (data loginData, to
 	if countFields(idPacket) == 9 {
 		// Extract the challenge
 		data.clientChallenge = string(getField(idPacket, 8))
+	}
 
-		// Extract the client ID
+	// Extract the client ID, which clients send with or without a challenge
+	if countFields(idPacket) >= 3 {
 		var clientId uint64
 		clientId, err = strconv.ParseUint(string(getField(idPacket, 2)), 16, 16)
 		if err != nil {
@@ -247,6 +251,14 @@ func readLoginPackets(conn net.Conn, scanner *bufio.Scanner) (data loginData, to
 }
 
 func (s *Server) attemptAuthentication(client *Client, token string) (err error) {
+	// Clients report their own ID, so this guides honest users rather than stopping determined ones
+	if allowed := s.cfg.AllowedClientIDs; len(allowed) > 0 && !slices.Contains(allowed, client.clientId) {
+		slog.Info("refused client software", "client_id", client.clientId, "callsign", client.callsign, "cid", client.cid)
+		err = ErrInvalidIDPacket
+		sendError(client.conn, UnauthorizedSoftwareError, "This client is not allowed on this network")
+		return
+	}
+
 	// Check vatsim auth compatibility
 	if client.clientChallenge != "" {
 		if err = client.authState.Initialize(

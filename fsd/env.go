@@ -8,6 +8,8 @@ import (
 type ServerConfig struct {
 	FsdListenAddrs []string `env:"FSD_LISTEN_ADDRS, default=:6809"` // FSD listen addresses
 
+	AllowedClientIDs []uint16 `env:"ALLOWED_CLIENT_IDS"` // Client software allowed to connect, by ID (see vatsimAuthKeys). Empty allows all.
+
 	DatabaseDriver      string `env:"DATABASE_DRIVER, default=sqlite"`        // Golang sql database driver name
 	DatabaseSourceName  string `env:"DATABASE_SOURCE_NAME, default=:memory:"` // Golang sql database source name
 	DatabaseAutoMigrate bool   `env:"DATABASE_AUTO_MIGRATE, default=false"`   // Whether to automatically run database migrations on startup

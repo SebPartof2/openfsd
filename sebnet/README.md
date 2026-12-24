@@ -19,7 +19,7 @@ OPENFSD_API_URL=http://localhost:8000 npm run dev
 | --- | --- | --- |
 | `OPENFSD_API_URL` | Address of the openfsd web server, as seen from Sebnet's server | `http://localhost:8000` |
 
-The server address shown to members comes from **FSD Server Hostname** in openfsd's config editor. The URLs come from **API Server Base URL**.
+The server address shown to members comes from **FSD Server Hostname** in openfsd's config editor. The setup steps on the home page cover swift and VRC, the only clients `ALLOWED_CLIENT_IDS` lets through in `docker-compose.yml`. Change both together.
 
 ## Accounts
 

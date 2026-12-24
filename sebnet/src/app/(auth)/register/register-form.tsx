@@ -20,7 +20,7 @@ export function RegisterForm() {
         <p className="mt-6 text-sm text-muted-foreground">Your CID</p>
         <p className="text-5xl font-bold">{state.cid}</p>
         <p className="mt-4 mb-8">
-          Write it down. You need it with your password to sign in here and to connect from your pilot or controller client.
+          Write it down. You need it with your password to sign in here and to connect from swift or VRC.
         </p>
         <Link href="/" className={buttonVariants({ className: "h-10 w-full" })}>Continue to Sebnet</Link>
       </div>

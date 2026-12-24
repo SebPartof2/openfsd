@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { ConnectDetails } from "@/components/connect-details";
 import { OnlineBoard } from "@/components/online-board";
-import { getConnectionInfo, getOnline } from "@/lib/openfsd";
+import { getOnline, getServerHost } from "@/lib/openfsd";
 import { requireUser } from "@/lib/session";
 
 export default function HomePage() {
@@ -15,17 +15,17 @@ export default function HomePage() {
 
 async function Home() {
   const user = await requireUser();
-  const [online, connection] = await Promise.all([
+  const [online, host] = await Promise.all([
     getOnline().catch((err) => {
       console.error(err);
       return null; // The list keeps retrying in the browser
     }),
-    getConnectionInfo(),
+    getServerHost(),
   ]);
 
   return (
     <OnlineBoard initial={online}>
-      <ConnectDetails cid={user.cid} connection={connection} />
+      <ConnectDetails cid={user.cid} host={host} />
     </OnlineBoard>
   );
 }
