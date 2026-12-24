@@ -1,0 +1,36 @@
+# Sebnet
+
+The member site for the network. It's a Next.js app built with [shadcn/ui](https://ui.shadcn.com), and runs as its own service beside openfsd.
+
+Members sign in with their openfsd CID and password. Sebnet's server talks to the openfsd web API and keeps the session in an httpOnly cookie, so browsers never contact openfsd directly.
+
+## Run it locally
+
+Start openfsd first, then:
+
+```bash
+npm install
+OPENFSD_API_URL=http://localhost:8000 npm run dev
+```
+
+## Configuration
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `OPENFSD_API_URL` | Address of the openfsd web server, as seen from Sebnet's server | `http://localhost:8000` |
+
+The server address shown to members comes from **FSD Server Hostname** in openfsd's config editor. The URLs come from **API Server Base URL**.
+
+## Accounts
+
+Anyone can register. New accounts are Observers, and a supervisor can raise their rating in openfsd's user editor.
+
+Members change their own password on the Account page. If someone forgets theirs, a supervisor or administrator can set a new one in the user editor.
+
+## Add a page
+
+1. Create `src/app/(app)/<name>/page.tsx`. It gets the header from the shared layout, and sets its own width and padding, as `account/page.tsx` does.
+2. Call `requireUser()` from `src/lib/session.ts`, inside a `<Suspense>` boundary, before loading any data.
+3. Add calls to openfsd in `src/lib/openfsd.ts`.
+
+Add more shadcn components with `npx shadcn@latest add <component>`.

@@ -31,6 +31,19 @@ services:
     volumes:
       - sqlite:/db
 
+  sebnet:
+    build:
+      context: ./sebnet
+    restart: unless-stopped
+    container_name: sebnet
+    hostname: sebnet
+    ports:
+      - "${SEBNET_PORT:-8001}:3000/tcp"
+    environment:
+      OPENFSD_API_URL: "http://fsdweb:8000"
+    depends_on:
+      - fsdweb
+
 networks:
   openfsd:
     name: openfsd_net
