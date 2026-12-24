@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { getUserByRefreshToken } from "@/lib/openfsd";
+import { SUPERVISOR } from "@/lib/ratings";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 
 const REMEMBER_SECONDS = 30 * 24 * 60 * 60; // Matches the lifetime openfsd gives remembered refresh tokens
@@ -39,4 +40,11 @@ export async function requireUser() {
   const user = await getUser();
   if (!user) redirect("/login");
   return user;
+}
+
+/** The signed-in supervisor or administrator, and their token. Sends anyone else to the home page. */
+export async function requireSupervisor() {
+  const user = await requireUser();
+  if (user.ratingLevel < SUPERVISOR) redirect("/");
+  return { user, token: (await getSessionToken())! };
 }

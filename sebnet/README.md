@@ -23,14 +23,16 @@ The server address shown to members comes from **FSD Server Hostname** in openfs
 
 ## Accounts
 
-Anyone can register. New accounts are Observers, and a supervisor can raise their rating in openfsd's user editor.
+Anyone can register. New accounts are Observers, and a supervisor can raise their rating on the Supervise page.
 
-Members change their own password on the Account page. If someone forgets theirs, a supervisor or administrator can set a new one in the user editor.
+Members change their own password on the Account page. If someone forgets theirs, a supervisor or administrator can set a new one from the Supervise page.
+
+Supervisors and administrators also see everyone connected there and can disconnect them. Suspending a member disconnects them too.
 
 ## Add a page
 
 1. Create `src/app/(app)/<name>/page.tsx`. It gets the header from the shared layout, and sets its own width and padding, as `account/page.tsx` does.
-2. Call `requireUser()` from `src/lib/session.ts`, inside a `<Suspense>` boundary, before loading any data.
+2. Call `requireUser()`, or `requireSupervisor()` for staff pages, from `src/lib/session.ts`, inside a `<Suspense>` boundary, before loading any data.
 3. Add calls to openfsd in `src/lib/openfsd.ts`.
 
 Add more shadcn components with `npx shadcn@latest add <component>`.

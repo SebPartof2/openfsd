@@ -34,12 +34,16 @@ func (s *Server) handleKickActiveConnection(c *gin.Context) {
 	defer client.CloseIdleConnections()
 	req, err := s.makeFsdHttpServiceHttpRequest("POST", "/kick_user", &buf)
 	if err != nil {
+		writeInternalError(c, err)
 		return
 	}
 	res, err := client.Do(req)
 	if err != nil {
+		writeInternalError(c, err)
 		return
 	}
+
+	defer res.Body.Close()
 
 	switch res.StatusCode {
 	case http.StatusNoContent:

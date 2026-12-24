@@ -70,6 +70,21 @@ func (r *PostgresUserRepository) GetUserByCID(cid int) (user *User, err error) {
 	return
 }
 
+func (r *PostgresUserRepository) SearchUsers(query string, limit int, offset int) (users []*User, err error) {
+	rows, err := r.db.Query(`
+		SELECT cid, first_name, last_name, network_rating
+		FROM public.users
+		WHERE $1 = '' OR cast(cid AS text) = $1 OR strpos(lower(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), lower($1)) > 0
+		ORDER BY cid DESC
+		LIMIT $2 OFFSET $3`,
+		query, limit, offset,
+	)
+	if err != nil {
+		return
+	}
+	return scanUsers(rows)
+}
+
 func (r *PostgresUserRepository) VerifyPasswordHash(plaintext string, hash string) (ok bool) {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plaintext)) == nil
 }

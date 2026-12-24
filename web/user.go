@@ -73,7 +73,7 @@ func (s *Server) updateUser(c *gin.Context) {
 		Password      *string `json:"password"`
 		FirstName     *string `json:"first_name"`
 		LastName      *string `json:"last_name"`
-		NetworkRating *int    `json:"network_rating" binding:"min=-1,max=12"`
+		NetworkRating *int    `json:"network_rating" binding:"omitempty,min=-1,max=12"`
 	}
 
 	var reqBody RequestBody
@@ -89,6 +89,11 @@ func (s *Server) updateUser(c *gin.Context) {
 
 	if targetUser.NetworkRating > int(claims.NetworkRating) {
 		res := newAPIV1Failure("cannot update user with higher network rating")
+		writeAPIV1Response(c, http.StatusForbidden, &res)
+		return
+	}
+	if reqBody.NetworkRating != nil && *reqBody.NetworkRating > int(claims.NetworkRating) {
+		res := newAPIV1Failure("cannot give a higher network rating than your own")
 		writeAPIV1Response(c, http.StatusForbidden, &res)
 		return
 	}
@@ -184,4 +189,49 @@ func (s *Server) createUser(c *gin.Context) {
 
 	res := newAPIV1Success(&resBody)
 	writeAPIV1Response(c, http.StatusCreated, &res)
+}
+
+const userSearchPageSize = 50
+
+// searchUsers lists users by name or CID, newest first. Only >= SUP can use it.
+func (s *Server) searchUsers(c *gin.Context) {
+	if getJwtContext(c).NetworkRating < fsd.NetworkRatingSupervisor {
+		writeAPIV1Response(c, http.StatusForbidden, &genericAPIV1Forbidden)
+		return
+	}
+
+	type RequestBody struct {
+		Query string `json:"query" binding:"max=100"`
+		Page  int    `json:"page" binding:"min=0,max=1000000"`
+	}
+
+	var reqBody RequestBody
+	if !bindJSONOrAbort(c, &reqBody) {
+		return
+	}
+
+	// One extra row shows whether there is another page
+	users, err := s.dbRepo.UserRepo.SearchUsers(reqBody.Query, userSearchPageSize+1, reqBody.Page*userSearchPageSize)
+	if err != nil {
+		writeInternalError(c, err)
+		return
+	}
+	hasMore := len(users) > userSearchPageSize
+	if hasMore {
+		users = users[:userSearchPageSize]
+	}
+
+	type User struct {
+		CID           int    `json:"cid"`
+		FirstName     string `json:"first_name"`
+		LastName      string `json:"last_name"`
+		NetworkRating int    `json:"network_rating"`
+	}
+	resUsers := make([]User, 0, len(users))
+	for _, user := range users {
+		resUsers = append(resUsers, User{user.CID, safeStr(user.FirstName), safeStr(user.LastName), user.NetworkRating})
+	}
+
+	res := newAPIV1Success(gin.H{"users": resUsers, "has_more": hasMore})
+	writeAPIV1Response(c, http.StatusOK, &res)
 }

@@ -60,6 +60,7 @@ func (s *Server) setupUserRoutes(parent *gin.RouterGroup) {
 	usersGroup.PATCH("/update", s.updateUser)
 	usersGroup.POST("/create", s.createUser)
 	usersGroup.POST("/changepassword", s.changePassword)
+	usersGroup.POST("/search", s.searchUsers)
 }
 
 func (s *Server) setupConfigRoutes(parent *gin.RouterGroup) {

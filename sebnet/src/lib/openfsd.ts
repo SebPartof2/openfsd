@@ -1,17 +1,15 @@
 import "server-only";
 
+import { displayName } from "@/lib/ratings";
+
 // Client for the openfsd web API. Only Sebnet's server talks to openfsd; browsers never do.
 
 const API_URL = process.env.OPENFSD_API_URL ?? "http://localhost:8000";
 const STALE_AFTER_MS = 60_000;
 const FACILITIES = ["Observer", "Flight Service", "Delivery", "Ground", "Tower", "Approach", "Center"];
-// Indexed by network rating, starting from 0. Inactive (-1) is handled by the fallback.
-const RATINGS = [
-  "Suspended", "Observer", "Student 1", "Student 2", "Student 3", "Controller 1", "Controller 2",
-  "Controller 3", "Instructor 1", "Instructor 2", "Instructor 3", "Supervisor", "Administrator",
-];
 
-export type User = { cid: number; name: string; rating: string };
+export type User = { cid: number; name: string; ratingLevel: number };
+export type Member = User & { firstName: string; lastName: string };
 
 export type Controller = {
   callsign: string;
@@ -31,12 +29,12 @@ export type Pilot = {
 
 export type Online = { controllers: Controller[]; pilots: Pilot[]; stale: boolean };
 
-async function request(path: string, body?: unknown, accessToken?: string) {
+async function request(path: string, body?: unknown, accessToken?: string, method = body ? "POST" : "GET") {
   const headers: Record<string, string> = {};
   if (body) headers["Content-Type"] = "application/json";
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   return fetch(API_URL + path, {
-    method: body ? "POST" : "GET",
+    method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
@@ -74,8 +72,8 @@ export async function getUserByRefreshToken(refreshToken: string): Promise<User 
   const claims = JSON.parse(Buffer.from(accessToken.split(".")[1], "base64url").toString("utf8"));
   return {
     cid: claims.cid,
-    name: [claims.first_name, claims.last_name].filter(Boolean).join(" ") || `CID ${claims.cid}`,
-    rating: RATINGS[claims.network_rating] ?? "Inactive",
+    name: displayName(claims.cid, claims.first_name, claims.last_name),
+    ratingLevel: claims.network_rating,
   };
 }
 
@@ -105,15 +103,88 @@ export async function changePassword(refreshToken: string, currentPassword: stri
   return expectStatus(await request("/api/v1/user/changepassword", body, accessToken), 400, 401, 403);
 }
 
-type FeedClient = { callsign: string; name: string; logon_time: string };
+// Supervisor tools. openfsd checks the caller's rating on each of these.
+
+type ApiUser = { cid: number; first_name: string; last_name: string; network_rating: number };
+
+const toMember = (user: ApiUser): Member => ({
+  cid: user.cid,
+  firstName: user.first_name,
+  lastName: user.last_name,
+  name: displayName(user.cid, user.first_name, user.last_name),
+  ratingLevel: user.network_rating,
+});
+
+async function supervisorRequest(refreshToken: string, path: string, body: unknown, method?: string) {
+  const accessToken = await getAccessToken(refreshToken);
+  if (!accessToken) throw new Error("the session has ended");
+  return request(path, body, accessToken, method);
+}
+
+/** Finds members by CID or part of their name, newest first. Pages start at 0. */
+export async function searchMembers(refreshToken: string, query: string, page: number) {
+  const res = await supervisorRequest(refreshToken, "/api/v1/user/search", { query, page });
+  if (!res.ok) throw new Error(`openfsd user search returned ${res.status}`);
+  const { users, has_more } = (await res.json()).data as { users: ApiUser[]; has_more: boolean };
+  return { members: users.map(toMember), hasMore: has_more };
+}
+
+export async function getMember(refreshToken: string, cid: number): Promise<Member | null> {
+  const res = await supervisorRequest(refreshToken, "/api/v1/user/load", { cid });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`openfsd user load returned ${res.status}`);
+  return toMember((await res.json()).data);
+}
+
+export type MemberChanges = { firstName?: string; lastName?: string; ratingLevel?: number; password?: string };
+
+export async function updateMember(refreshToken: string, cid: number, changes: MemberChanges) {
+  const body = {
+    cid,
+    first_name: changes.firstName,
+    last_name: changes.lastName,
+    network_rating: changes.ratingLevel,
+    password: changes.password,
+  };
+  return expectStatus(await supervisorRequest(refreshToken, "/api/v1/user/update", body, "PATCH"), 403, 404);
+}
+
+/** Drops a connection. 404 means it was already gone. */
+export async function disconnect(refreshToken: string, callsign: string) {
+  return expectStatus(await supervisorRequest(refreshToken, "/api/v1/fsdconn/kickuser", { callsign }), 403, 404);
+}
+
+type FeedClient = { callsign: string; cid: number; name: string; logon_time: string };
 type Feed = {
   general: { update_timestamp: string };
   controllers: (FeedClient & { frequency: string; facility: number })[];
   pilots: (FeedClient & { altitude: number; groundspeed: number })[];
 };
 
+const getFeed = (): Promise<Feed> => getJSON("/api/v1/data/openfsd-data.json");
+
+const isControlling = (atc: Feed["controllers"][number]) => atc.facility > 0 && !!atc.frequency;
+
+export type Connection = { callsign: string; cid: number; name: string; doing: string; logonTime: string };
+
+/** Everyone connected, for supervisors. */
+export async function getConnections(): Promise<Connection[]> {
+  const feed = await getFeed();
+  const common = ({ callsign, cid, name, logon_time }: FeedClient) => ({ callsign, cid, name, logonTime: logon_time });
+  return [
+    ...feed.controllers.map((atc) => ({
+      ...common(atc),
+      doing: isControlling(atc) ? `${FACILITIES[atc.facility] ?? "Controlling"}, ${atc.frequency}` : "Observing",
+    })),
+    ...feed.pilots.map((pilot) => ({
+      ...common(pilot),
+      doing: `${pilot.altitude.toLocaleString("en-US")} ft, ${pilot.groundspeed} kt`,
+    })),
+  ].sort((a, b) => a.callsign.localeCompare(b.callsign));
+}
+
 export async function getOnline(): Promise<Online> {
-  const feed: Feed = await getJSON("/api/v1/data/openfsd-data.json");
+  const feed = await getFeed();
   const updated = Date.parse(feed.general.update_timestamp);
   const common = (client: FeedClient) => ({
     callsign: client.callsign,
@@ -126,7 +197,7 @@ export async function getOnline(): Promise<Online> {
     controllers: feed.controllers.sort(byCallsign).map((atc) => ({
       ...common(atc),
       // Observers send a placeholder frequency
-      frequency: atc.facility > 0 && atc.frequency ? atc.frequency : null,
+      frequency: isControlling(atc) ? atc.frequency : null,
       position: FACILITIES[atc.facility] ?? "Unknown",
     })),
     pilots: feed.pilots.sort(byCallsign).map((pilot) => ({

@@ -217,7 +217,7 @@ The CID itself is immutable and is only provided as reference of the user to upd
 - **404 Not Found**: User not found.
 - **500 Internal Server Error**: Database error.
 
-**Permissions**: Requires valid JWT access token and Supervisor rating (11). Cannot update users with a higher network rating.
+**Permissions**: Requires valid JWT access token and Supervisor rating (11). Cannot update users with a higher network rating, or give a rating above your own.
 
 ---
 
@@ -275,6 +275,23 @@ Create an account without signing in. The network rating is always Observer. Lim
 **Errors**: **400** invalid field (see `err`), **429** too many registrations.
 
 **Permissions**: None (public endpoint).
+
+---
+
+#### POST /api/v1/user/search
+List users, newest first, 50 to a page.
+
+**Request Body**:
+```json
+{
+  "query": string, // Exact CID or part of a name. Empty lists everyone.
+  "page": integer // Starts at 0
+}
+```
+
+**Response (200 OK)**: `data` is `{"users": [...], "has_more": boolean}`. Users have the same fields as in `/user/load`.
+
+**Permissions**: Requires valid JWT access token and Supervisor rating (11).
 
 ---
 

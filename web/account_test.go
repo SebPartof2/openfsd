@@ -152,3 +152,81 @@ func TestSupervisorUpdateKeepsPassword(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, user.NetworkRating)
 }
+
+func (a *testAPI) loginAs(rating fsd.NetworkRating) (cid int, access string) {
+	name := "Staff"
+	user := &db.User{Password: "staffpass", FirstName: &name, NetworkRating: int(rating)}
+	require.NoError(a.t, a.server.dbRepo.UserRepo.CreateUser(user))
+	_, access, _ = a.login(user.CID, "staffpass")
+	return user.CID, access
+}
+
+func TestSupervisorCannotRaiseAboveOwnRating(t *testing.T) {
+	a := newTestAPI(t)
+	admin, _ := a.loginAs(fsd.NetworkRatingAdministator)
+	sup, access := a.loginAs(fsd.NetworkRatingSupervisor)
+	cid := a.register("password1")
+	update := func(body gin.H) int {
+		code, _ := a.call("PATCH", "/user/update", access, body)
+		return code
+	}
+
+	require.Equal(t, 403, update(gin.H{"cid": cid, "network_rating": 12}))
+	require.Equal(t, 403, update(gin.H{"cid": sup, "network_rating": 12}))
+	require.Equal(t, 403, update(gin.H{"cid": admin, "network_rating": 1}))
+	require.Equal(t, 400, update(gin.H{"cid": cid, "network_rating": 13}))
+	require.Equal(t, 200, update(gin.H{"cid": cid, "network_rating": 11}))
+	require.Equal(t, 200, update(gin.H{"cid": cid, "network_rating": 0}))
+	require.Equal(t, 200, update(gin.H{"cid": cid, "password": "password2"}), "rating is optional")
+
+	user, err := a.server.dbRepo.UserRepo.GetUserByCID(cid)
+	require.NoError(t, err)
+	require.Equal(t, 0, user.NetworkRating)
+	code, _, _ := a.login(cid, "password2")
+	require.Equal(t, 200, code)
+}
+
+func TestSearchUsers(t *testing.T) {
+	a := newTestAPI(t)
+	_, access := a.loginAs(fsd.NetworkRatingSupervisor)
+	cid := a.register("password1")
+	_, member, _ := a.login(cid, "password1")
+	search := func(query string, page int) (cids []int, more bool) {
+		code, data := a.call("POST", "/user/search", access, gin.H{"query": query, "page": page})
+		require.Equal(t, 200, code)
+		for _, user := range data["users"].([]any) {
+			require.NotContains(t, user, "password")
+			cids = append(cids, int(user.(map[string]any)["cid"].(float64)))
+		}
+		return cids, data["has_more"].(bool)
+	}
+
+	code, _ := a.call("POST", "/user/search", member, gin.H{})
+	require.Equal(t, 403, code)
+	for query, want := range map[string][]int{
+		"": {2, 1}, "ada par": {2}, "staff": {1}, "2": {2}, "%": nil, "' OR 1=1 --": nil,
+	} {
+		got, more := search(query, 0)
+		require.Equal(t, want, got, query)
+		require.False(t, more)
+	}
+
+	name := "Extra"
+	for range userSearchPageSize {
+		require.NoError(t, a.server.dbRepo.UserRepo.CreateUser(&db.User{Password: "x", FirstName: &name}))
+	}
+	first, more := search("", 0)
+	require.Len(t, first, userSearchPageSize)
+	require.True(t, more)
+	second, more := search("", 1)
+	require.Equal(t, []int{2, 1}, second)
+	require.False(t, more)
+}
+
+func TestKickReportsUnreachableServer(t *testing.T) {
+	a := newTestAPI(t)
+	a.server.cfg.FsdHttpServiceAddress = "http://127.0.0.1:1"
+	_, access := a.loginAs(fsd.NetworkRatingSupervisor)
+	code, _ := a.call("POST", "/fsdconn/kickuser", access, gin.H{"callsign": "N1"})
+	require.Equal(t, 500, code)
+}
